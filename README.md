@@ -10,4 +10,6 @@ Code files for our manuscript, "Analyzing zero-inflated clustered longitudinal o
 
 `06_simulation` contains codes for carrying out the simulation studies and power analyses.
 
+`07_additional_revision_files` contains code for additional simulation scenarios employed during manuscript revision to address reviewer's questions.
+
 `functions.R` contains custom functions employed across our codes.
