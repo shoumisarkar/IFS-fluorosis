@@ -8,7 +8,7 @@ Code files for our manuscript, "Analyzing zero-inflated clustered longitudinal o
 
 `03_preseling_modelling`, `04_severity_modelling` and `05_combined_modelling` contains codes to conduct the real data analysis.
 
-`06_simulation` contains codes for carrying out the simulation studies and power analyses.
+`06_simulation` contains codes for carrying out the simulation studies and power analyses presented in the main manuscript.
 
 `07_additional_revision_files` contains code for additional simulation scenarios employed during manuscript revision to address reviewer's questions.
 
