@@ -2234,3 +2234,205 @@ update_MC_dataset2 = function(dataset=MC_dataset, seed=mc_seed)
   
   return(dataset)
 }
+
+
+########################################################
+### ADDITIONAL FUNCTIONS FOR PAPER REVISION ###########
+########################################################
+
+############################################################
+### Modified function for non-proportional coefficients ###
+############################################################
+
+update_MC_dataset_np = function(dataset = MC_dataset, seed = mc_seed)
+{
+  #####################################################
+  ## Set up Sigma_P, the cluster correlation matrix ##
+  #####################################################
+  
+  Sigma_P = diag(16)
+  
+  if(corstr_pres == "independence")
+  {
+    Sigma_P = diag(16)
+    
+  }else if(corstr_pres == "exchangeable")
+  {
+    Sigma_P = matrix(exch_rho_pres, 16, 16)
+    diag(Sigma_P) = 1
+    
+  }else if(corstr_pres == "jackknifed")
+  {
+    JK_corr_mat_pres = data.frame(diag(4 * 4))
+    
+    tooth_zone_comb = expand.grid(Tooth = c(7:10),
+                                  Zone = c("C", "M", "I", "O"))
+    tooth_zone_comb$combination = paste(tooth_zone_comb$Tooth,
+                                        tooth_zone_comb$Zone,
+                                        sep = ",")
+    
+    rownames(JK_corr_mat_pres) = colnames(JK_corr_mat_pres) =
+      tooth_zone_comb$combination
+    
+    JK_corr_mat_pres = get_JK_corrmat_pres(
+      dat_pres = dataset,
+      init_pres_coef = true_params[-c(1:4)]
+    )
+    
+    rownames(JK_corr_mat_pres) = colnames(JK_corr_mat_pres) =
+      tooth_zone_comb$combination
+    
+    Sigma_P = JK_corr_mat_pres
+  }
+  
+  set.seed(seed)
+  
+  #Generate latent MVN variables for the presence component
+  Lp = mvrnorm(length(unique(dataset$SUBJECT_ID)),
+               numeric(16),
+               Sigma = Sigma_P)
+  
+  #Transform Lp to uniform random variables
+  Up = apply(Lp, MARGIN = 1, pnorm)
+  
+  ################################################
+  ## Assign presence categories                ##
+  ################################################
+  
+  alpha = true_params["alpha"]
+  beta_p = true_params[-c(1:4)]
+  
+  X = dataset[, -c(1, 2)]
+  
+  linpred = alpha +
+    as.matrix(X) %*%
+    matrix(beta_p, nrow = ncol(dataset) - 2, ncol = 1)
+  
+  p0 = matrix(
+    as.vector(inv_logit_vec(linpred)),
+    byrow = TRUE,
+    nrow = 16,
+    ncol = length(unique(dataset$SUBJECT_ID))
+  )
+  
+  bool_Wp_pres = (Up <= p0)
+  
+  #Category 0 indicates no fluorosis; category 9 is a temporary
+  #placeholder for fluorosis before assigning severity categories
+  sim_Wp_pres = ifelse(bool_Wp_pres, 0, 9)
+  
+  #Update the response with the intermediate presence categories
+  dataset[, "FRI_Score"] = as.vector(t(sim_Wp_pres))
+  
+  ##################################
+  ###### SEVERITY CATEGORIES #######
+  ##################################
+  
+  Sigma_S = diag(16)
+  
+  if(corstr_sev == "independence")
+  {
+    Sigma_S = diag(16)
+    
+  }else if(corstr_sev == "exchangeable")
+  {
+    Sigma_S = matrix(exch_rho_sev, 16, 16)
+    diag(Sigma_S) = 1
+    
+  }else if(corstr_sev == "jackknifed")
+  {
+    JK_corr_mat_sev = data.frame(diag(4 * 4))
+    
+    tooth_zone_comb = expand.grid(Tooth = c(7:10),
+                                  Zone = c("C", "M", "I", "O"))
+    tooth_zone_comb$combination = paste(tooth_zone_comb$Tooth,
+                                        tooth_zone_comb$Zone,
+                                        sep = ",")
+    
+    rownames(JK_corr_mat_sev) = colnames(JK_corr_mat_sev) =
+      tooth_zone_comb$combination
+    
+    alphas = true_params[c(3, 4)]
+    betas = true_params[-c(1:4)] * true_params[1]
+    
+    #Non-proportionality: set the first severity coefficient to zero
+    betas[1] = 0
+    
+    init_sev_coef = c(alphas, betas)
+    
+    JK_corr_mat_sev = get_JK_corrmat_sev(
+      dat_sev = dataset,
+      init_sev_coef = init_sev_coef
+    )
+    
+    rownames(JK_corr_mat_sev) = colnames(JK_corr_mat_sev) =
+      tooth_zone_comb$combination
+    
+    Sigma_S = JK_corr_mat_sev
+  }
+  
+  set.seed(seed)
+  
+  #Generate latent MVN variables for the severity component
+  Ls = mvrnorm(length(unique(dataset$SUBJECT_ID)),
+               numeric(16),
+               Sigma = Sigma_S)
+  
+  #Transform Ls to uniform random variables
+  Us = apply(Ls, MARGIN = 1, pnorm)
+  
+  ################################################
+  ## Assign severity categories                ##
+  ################################################
+  
+  alpha = true_params[c("alpha_1|2", "alpha_2|3")]
+  gamma = true_params["gamma"]
+  beta_p = true_params[-c(1:4)]
+  beta_s = gamma * beta_p
+  
+  X = dataset[, -c(1, 2)]
+  
+  linpred12 = alpha[1] +
+    as.matrix(X) %*%
+    matrix(beta_s, nrow = ncol(dataset) - 2, ncol = 1)
+  
+  linpred23 = alpha[2] +
+    as.matrix(X) %*%
+    matrix(beta_s, nrow = ncol(dataset) - 2, ncol = 1)
+  
+  cusum1 = matrix(
+    as.vector(inv_logit_vec(linpred12)),
+    byrow = TRUE,
+    nrow = 16,
+    ncol = length(unique(dataset$SUBJECT_ID))
+  )
+  
+  cusum2 = matrix(
+    as.vector(inv_logit_vec(linpred23)),
+    byrow = TRUE,
+    nrow = 16,
+    ncol = length(unique(dataset$SUBJECT_ID))
+  )
+  
+  p1 = cusum1
+  p2 = cusum2 - cusum1
+  p3 = 1 - cusum2
+  
+  bool_Y1_pres = (Us <= p1)
+  bool_Y2_pres = (Us > p1 & Us <= (p1 + p2))
+  bool_Y3_pres = (Us > p1 + p2)
+  
+  sim_Y_pres = sim_Wp_pres
+  
+  #Assign severity categories only when fluorosis is present
+  sim_Y_pres = ifelse(!bool_Wp_pres & bool_Y1_pres, 1, sim_Y_pres)
+  sim_Y_pres = ifelse(!bool_Wp_pres & bool_Y2_pres, 2, sim_Y_pres)
+  sim_Y_pres = ifelse(!bool_Wp_pres & bool_Y3_pres, 3, sim_Y_pres)
+  
+  #Update the dataset with the generated responses
+  dataset[, "FRI_Score"] = as.vector(t(sim_Y_pres))
+  
+  table(dataset$FRI_Score)
+  
+  return(dataset)
+}                                      
