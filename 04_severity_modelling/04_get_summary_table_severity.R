@@ -219,13 +219,14 @@ create_summary_table = function()
                           JS_Bias = 
                             format(round( apply(stdcoefsJS_BS_list[[age_ind]], MARGIN = 1, FUN = function(x) mean(x, na.rm = TRUE)) -
                                             postJS_stdcoef_sev_list[[age_ind]]$Estimates , digits = 3), nsmall=3),
-                          JS_SE = format(round(postJS_SE[[age_ind]]$SE, 3), nsmall=3),
+                          #JS_SE = format(round(postJS_SE[[age_ind]]$SE, 3), nsmall=3),
+                          JS_Var = format(round((postJS_SE[[age_ind]]$SE)^2, 3), nsmall=3),         
                           JS_MSE = format(round( (apply(stdcoefsJS_BS_list[[age_ind]], MARGIN = 1, FUN = function(x) mean(x, na.rm = TRUE)) -
-                                                    postJS_stdcoef_sev_list[[age_ind]]$Estimates)^2 + postJS_SE[[age_ind]]$SE, 3), nsmall=3),
+                                                    postJS_stdcoef_sev_list[[age_ind]]$Estimates)^2 + (postJS_SE[[age_ind]]$SE)^2, 3), nsmall=3),
                           JS_CI=postJS_CI_int)
     
     colnames(temp_df) = c("Variable", "Estimate", "Standardized Estimate", "SE", "James-Stein Estimator",
-                          "James-Stein Bias", "James-Stein SE", "James-Stein MSE", "James-Stein CI")
+                          "James-Stein Bias", "James-Stein Variance", "James-Stein MSE", "James-Stein CI")
     
     summary_sev[[age_ind]] = temp_df
   }
@@ -277,7 +278,7 @@ write_table_to_latex <- function(my_list, corstr_sev, conf_level=95) {
     cat("\\scalebox{0.55}{\n")
     cat("\\begin{tabular}{rrrrrrrrl}\n")
     
-    cat("Variable & Estimate & \\makecell{Standardized\\\\Estimate} & \\makecell{SE\\\\(Standardized\\\\Estimate)} & \\makecell{James-Stein\\\\Estimator} & \\makecell{Bias\\\\(James-Stein\\\\Estimator)} & \\makecell{SE\\\\(James-Stein\\\\Estimator)} & \\makecell{MSE\\\\(James-Stein\\\\Estimator)} & \\makecell{95\\% CI\\\\(James-Stein\\\\Estimator)} \\\\\n")
+    cat("Variable & Estimate & \\makecell{Standardized\\\\Estimate} & \\makecell{SE\\\\(Standardized\\\\Estimate)} & \\makecell{James-Stein\\\\Estimator} & \\makecell{Bias\\\\(James-Stein\\\\Estimator)} & \\makecell{Variance\\\\(James-Stein\\\\Estimator)} & \\makecell{MSE\\\\(James-Stein\\\\Estimator)} & \\makecell{95\\% CI\\\\(James-Stein\\\\Estimator)} \\\\\n")
     
     # Print the table body without column names
     print(xtable(my_list[[name]], align = c("r", "r", "r", "r", "r", "r", "r", "r", "r", "l")), 
