@@ -1052,9 +1052,6 @@ fit_GEE_combined <-
       
     }
     
-    #sep_pres_coef <- init_pres_coef
-    #sep_sev_coef <- init_sev_coef
-    
     if(n_sev_categ==2){
       sep_sev_coef = sep_sev_coef[-c(2)] #get rid of alpha_2|3 term
     } 
